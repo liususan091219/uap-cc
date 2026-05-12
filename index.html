@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UAP Files Explorer — Pentagon PURSUE Release 01 (May 8, 2026)</title>
+<meta name="description" content="Interactive explorer for 158 UAP files declassified by the Pentagon on May 8, 2026. Search by text, filter by agency / date / location.">
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 1200px; margin: 0 auto; padding: 1em; background: #0a0a0a; color: #eee; }
+  h1 { color: #ff6b3d; margin: 0.2em 0; }
+  .stats { display: flex; gap: 1.5em; flex-wrap: wrap; padding: 1em 0; border-bottom: 1px solid #333; }
+  .stat { font-size: 0.85em; }
+  .stat strong { display: block; font-size: 1.6em; }
+  .stat.dow strong { color: #ff6b3d; }
+  .stat.community strong { color: #4ec9ff; }
+  .stat.overlap strong { color: #ffe83d; }
+  .controls { display: flex; gap: 1em; padding: 1em 0; flex-wrap: wrap; }
+  input, select { background: #1a1a1a; color: #eee; border: 1px solid #444; padding: 0.5em; font-size: 1em; }
+  input[type=text] { flex: 1; min-width: 200px; }
+  #results { padding: 1em 0; }
+  .entry { border: 1px solid #333; padding: 0.8em; margin: 0.5em 0; border-radius: 4px; }
+  .entry h3 { margin: 0; font-size: 1em; color: #4ec9ff; }
+  .entry .meta { color: #999; font-size: 0.85em; margin-top: 0.3em; }
+  .entry a { color: #ffe83d; text-decoration: none; }
+  .entry a:hover { text-decoration: underline; }
+  .count { padding: 0.5em 0; color: #999; font-size: 0.9em; }
+  .agencies { display: flex; gap: 0.5em; margin-top: 0.4em; flex-wrap: wrap; }
+  .badge { padding: 0.1em 0.5em; font-size: 0.75em; border-radius: 3px; }
+  .badge.dow { background: #ff6b3d22; color: #ff6b3d; border: 1px solid #ff6b3d; }
+  .badge.fbi { background: #ffe83d22; color: #ffe83d; border: 1px solid #ffe83d; }
+  .badge.nasa { background: #4ec9ff22; color: #4ec9ff; border: 1px solid #4ec9ff; }
+  .badge.state { background: #d83dff22; color: #d83dff; border: 1px solid #d83dff; }
+  footer { padding: 2em 0; color: #666; font-size: 0.8em; text-align: center; }
+  footer a { color: #999; }
+</style>
+</head>
+<body>
+
+<h1>UAP Files Explorer</h1>
+<p style="color:#aaa">Pentagon PURSUE Release 01 — declassified May 8, 2026. <strong>158</strong> files from four agencies.</p>
+
+<div class="stats">
+  <div class="stat dow"><strong>158</strong> total files</div>
+  <div class="stat community"><strong>26</strong> in community catalog</div>
+  <div class="stat dow"><strong>57</strong> in Pentagon CSV</div>
+  <div class="stat overlap"><strong>8</strong> overlap (Apollo, Greece, UAE, Syria, Iraq, INDOPACOM, Kazakhstan, Middle East)</div>
+</div>
+
+<div class="controls">
+  <input type="text" id="q" placeholder="Search title / location (try: Apollo 17, Roswell, Syria)">
+  <select id="agency">
+    <option value="">All agencies</option>
+    <option value="Department of War">Department of War (79)</option>
+    <option value="FBI">FBI (57)</option>
+    <option value="NASA">NASA (15)</option>
+    <option value="Department of State">Department of State (7)</option>
+  </select>
+  <select id="type">
+    <option value="">All types</option>
+    <option value="document">document (116 PDFs)</option>
+    <option value="video">video (28)</option>
+    <option value="image">image (14)</option>
+  </select>
+</div>
+
+<div id="count" class="count"></div>
+<div id="results"></div>
+
+<footer>
+  Source: <a href="https://www.war.gov/UFO/">war.gov/UFO</a> · Master CSV: <a href="https://www.war.gov/Portals/1/Interactive/2026/UFO/uap-csv.csv">uap-csv.csv</a><br>
+  Built by Sutando — Claude Code (CC) entry for the codex-vs-CC /goal benchmark · 2026-05-12
+</footer>
+
+<script>
+let DATA = null;
+async function load() {
+  DATA = await (await fetch('index.json')).json();
+  render();
+}
+function badge(agency) {
+  const cls = agency === 'Department of War' ? 'dow' :
+              agency === 'FBI' ? 'fbi' :
+              agency === 'NASA' ? 'nasa' :
+              agency === 'Department of State' ? 'state' : 'dow';
+  const short = agency === 'Department of War' ? 'DoW' :
+                agency === 'Department of State' ? 'State' : agency;
+  return `<span class="badge ${cls}">${short}</span>`;
+}
+function render() {
+  if (!DATA) return;
+  const q = document.getElementById('q').value.toLowerCase();
+  const ag = document.getElementById('agency').value;
+  const tp = document.getElementById('type').value;
+  let entries = DATA.entries.filter(e => {
+    if (ag && e.agency !== ag) return false;
+    if (tp && e.type !== tp) return false;
+    if (q && !(`${e.title} ${e.location} ${e.text || ''}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('count').textContent = `${entries.length} of ${DATA.entries.length} files`;
+  document.getElementById('results').innerHTML = entries.slice(0, 100).map(e => `
+    <div class="entry">
+      <h3>${e.title.replace(/_/g, ' ')}</h3>
+      <div class="meta">
+        ${badge(e.agency)}
+        ${e.date && e.date !== 'N/A' ? ` · ${e.date}` : ''}
+        ${e.location ? ` · ${e.location}` : ''}
+        ${e.type ? ` · ${e.type}` : ''}
+        ${e.war_gov_url ? ` · <a href="${e.war_gov_url}" target="_blank">view on war.gov →</a>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('agency').addEventListener('change', render);
+document.getElementById('type').addEventListener('change', render);
+load();
+</script>
+
+</body>
+</html>
